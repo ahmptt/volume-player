@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video volume player</title>
+<meta name="theme-color" content="#070d1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Volume Player">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070d1c;--bg2:#0c1730;--panel:rgba(22,38,74,.55);--panel2:#13244a;--line:rgba(120,160,255,.16);--ink:#eaf1ff;--dim:#93a6cc;--acc:#4d8dff;--acc2:#7fb0ff;--good:#7fe0b0;--warn:#ffc46b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,sans-serif;overflow-x:clip;
+  background:radial-gradient(120% 60% at 50% -10%,#163063 0%,var(--bg2) 38%,var(--bg) 75%) fixed,var(--bg)}
+main{max-width:880px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 40px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 16px}
+h1{font-size:clamp(26px,5.5vw,36px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.sub{color:var(--dim);margin:4px 0 0;font-size:15px}
+h2{margin:0;font-size:16px;font-weight:700;color:var(--dim)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:16px 18px;margin-top:14px;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px -18px rgba(0,0,0,.8)}
+.stage{position:relative;background:#000;border-radius:22px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center;
+  border:1px solid var(--line);box-shadow:0 24px 60px -24px rgba(20,60,160,.6)}
+video{width:100%;height:100%;object-fit:contain;display:none}
+video::cue{background:rgba(5,10,25,.78);color:#fff;font-size:18px}
+.stage.loaded video{display:block}
+.stage.loaded .pick{display:none}
+.pick{display:grid;justify-items:center;gap:12px;text-align:center;padding:24px;color:var(--dim);
+  background:radial-gradient(70% 70% at 50% 40%,#10224a,#050a18);width:100%;height:100%;align-content:center}
+.pick svg{width:64px;height:64px}
+.pick .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+button,.file{font:inherit;font-weight:600;font-size:15px;min-height:44px;border-radius:14px;border:1px solid var(--line);padding:10px 15px;
+  background:rgba(255,255,255,.05);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  transition:transform .08s ease,background .15s ease;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+button:active,.file:active{transform:scale(.95)}
+button:disabled{opacity:.35}
+.file{background:var(--acc);border-color:transparent;color:#fff}
+.file.ghost{background:rgba(255,255,255,.06);border-color:var(--line);color:var(--ink)}
+button:focus-visible,.file:focus-within,input:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.name{font-size:14px;color:var(--dim);margin:10px 2px 0;overflow-wrap:anywhere}
+.bar{display:flex;align-items:center;gap:10px;margin-top:6px}
+.time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:13px;flex:none;min-width:38px;text-align:center}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:transparent}
+.transport{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:4px}
+.ic{width:52px;height:52px;padding:0;border-radius:50%}
+.ic svg{width:22px;height:22px;fill:currentColor}
+.play{width:68px;height:68px;border-radius:50%;padding:0;background:linear-gradient(180deg,#5c98ff,#2f6ef0);border:0;color:#fff;
+  box-shadow:0 10px 26px -8px rgba(77,141,255,.75)}
+.play svg{width:28px;height:28px;fill:#fff}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:center}
+.ctrl button,.ctrl .file{flex:1 1 auto;font-size:14px;padding:8px 12px}
+.on{background:var(--ink)!important;color:var(--bg)!important;border-color:transparent!important}
+.vrow,.srow,.lhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.pct,.left{font-size:clamp(30px,7vw,42px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.pct.boost{color:var(--acc2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chips button{flex:1 1 60px;font-size:14px;padding:8px 6px}
+.status,.store{margin:10px 0 0;font-size:14px;color:var(--dim)}
+.status.ok{color:var(--good)}
+.lbtns{display:flex;flex-wrap:wrap;gap:8px}
+.lbtns button,.lbtns .file{font-size:14px;padding:8px 12px}
+ol{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+li{display:flex;align-items:center;gap:6px;border-radius:16px;background:rgba(5,12,30,.55);border:1px solid transparent;padding:4px 4px 4px 12px}
+li.cur{border-color:var(--acc);background:rgba(77,141,255,.12)}
+li .t{flex:1;justify-content:flex-start;text-align:start;background:none;border:0;padding:8px 4px;font-weight:500;overflow-wrap:anywhere}
+li.cur .t{font-weight:700;color:var(--acc2)}
+li .n{color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums;flex:none}
+li .s{flex:none;min-width:40px;padding:6px;font-size:13px;background:rgba(255,255,255,.04)}
+li .del{flex:none;min-height:44px;padding:8px 10px;background:#e5484d;border:0;color:#fff;font-size:13px}
+.badge{flex:none;font-size:12px;color:var(--dim);padding:0 4px}
+.badge.ok{color:var(--good)}.badge.warn{color:var(--warn)}
+.empty{color:var(--dim);margin:12px 0 0}
+.note{font-size:13px;color:var(--dim);margin-top:18px;padding:0 4px}
+.toggle{font-size:13px;padding:6px 12px;min-height:36px;border-radius:999px}
+@media(prefers-reduced-motion:reduce){button,.file{transition:none}button:active,.file:active{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Video volume player</h1>
+      <p class="sub">Your videos, with their own volume.</p>
+    </div>
+    <button class="toggle" id="sound" aria-pressed="true">Sounds on</button>
+  </header>
+
+  <div class="stage" id="stage">
+    <video id="v" playsinline webkit-playsinline preload="metadata"></video>
+    <div class="pick">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="12" width="56" height="40" rx="10" fill="#16305f"/><path d="M27 23v18l15-9z" fill="#7fb0ff"/></svg>
+      <div class="row">
+        <label class="file">Choose videos<input type="file" id="f" accept="video/*,audio/*" multiple></label>
+        <label class="file ghost">Play a folder<input type="file" id="fd" webkitdirectory multiple></label>
+      </div>
+      <span id="pickmsg">From Photos or Files, or a whole folder.</span>
+    </div>
+  </div>
+  <p class="name" id="name"></p>
+
+  <div class="bar">
+    <span class="time" id="cur">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Position">
+    <span class="time" id="dur">0:00</span>
+  </div>
+  <div class="transport">
+    <button class="ic" id="back" aria-label="Back 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/><text x="12" y="15.5" font-size="6.5" text-anchor="middle" font-family="system-ui" font-weight="700">10</text></svg></button>
+    <button class="ic" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button class="play" id="play" aria-label="Play"><svg viewBox="0 0 24 24" id="playic"><path d="M8 5v14l11-7z"/></svg></button>
+    <button class="ic" id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button class="ic" id="fwd" aria-label="Forward 10 seconds"><svg viewBox="0 0 24 24"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z"/><text x="12" y="15.5" font-size="6.5" text-anchor="middle" font-family="system-ui" font-weight="700">10</text></svg></button>
+  </div>
+  <div class="ctrl">
+    <button id="speed">Speed 1×</button>
+    <button id="cc" aria-pressed="false">CC off</button>
+    <label class="file ghost">Add captions<input type="file" id="cap" accept=".srt,.vtt,text/vtt,application/x-subrip"></label>
+    <button id="full">Full screen</button>
+  </div>
+
+  <section class="card vol">
+    <div class="vrow"><h2>Volume</h2><span class="pct" id="pct">100%</span></div>
+    <input type="range" id="vol" min="0" max="200" step="1" value="100" aria-label="Volume">
+    <div class="chips" id="presets"></div>
+    <p class="status" id="status">Choose a video, then tap Play to turn on the volume control.</p>
+  </section>
+
+  <section class="card sleep">
+    <div class="srow"><h2>Sleep timer</h2><span class="left" id="left">Off</span></div>
+    <div class="chips" id="sopts"></div>
+    <p class="store" id="smsg">When the timer ends, the sound fades out and playback stops. Your screen then turns off on its own (Settings → Display &amp; Brightness → Auto-Lock).</p>
+  </section>
+
+  <section class="card list">
+    <div class="lhead">
+      <h2 id="lcount">Playlist</h2>
+      <div class="lbtns">
+        <label class="file">Add videos<input type="file" id="f2" accept="video/*,audio/*" multiple></label>
+        <label class="file ghost">Add a folder<input type="file" id="fd2" webkitdirectory multiple></label>
+        <button id="rmfolder" hidden>Remove folder videos</button>
+        <button id="shuffle">Shuffle</button>
+        <button id="repeat">Repeat: off</button>
+      </div>
+    </div>
+    <ol id="list"></ol>
+    <p class="empty" id="empty">Loading your saved videos…</p>
+    <p class="store" id="store"></p>
+    <p class="store">Folder videos play straight from your phone and aren't copied, so they take no extra space. Add the folder again after you close the page. Caption files (.srt or .vtt) with the same name as a video are added automatically. If you can't pick a folder, use Add videos, open the folder in Files, tap Select (or ⋯ → Select), then Select All.</p>
+  </section>
+
+  <p class="note">Videos you add are saved in this browser's storage on your phone, so you can delete the originals from Photos. They still use space on your phone, and the browser can clear them if you don't open the page for a few weeks or clear website data. Your phone's volume buttons set the upper limit; the slider works under it, and up to 200% to boost quiet videos.</p>
+</main>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const v = $('v'), stage = $('stage'), volEl = $('vol'), pctEl = $('pct'), status = $('status');
+const PRESETS = [0, 25, 50, 75, 100, 150, 200];
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+const SLEEP = [['Off', 0], ['15 min', 15], ['30 min', 30], ['45 min', 45], ['1 hour', 60], ['90 min', 90], ['End of video', 'end']];
+const CLOUD_MAX = 32 * 1024 * 1024;
+let ctx = null, gain = null, speedI = 0, fade = 1;
+let level = 1;
+try { const s = parseFloat(localStorage.getItem('vvp-volume')); if (!isNaN(s)) level = s; } catch (e) {}
+
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mb = (n) => (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+
+$('presets').innerHTML = PRESETS.map((p) => `<button data-p="${p}">${p === 0 ? 'Mute' : p + '%'}</button>`).join('');
+$('sopts').innerHTML = SLEEP.map(([l, m]) => `<button data-m="${m}">${l}</button>`).join('');
+
+function fmt(t) {
+  if (!isFinite(t)) return '0:00';
+  t = Math.floor(t);
+  const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(t % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+// ---------- audio ----------
+function setStatus() {
+  if (cur < 0) { status.textContent = 'Choose a video, then tap Play to turn on the volume control.'; status.className = 'status'; }
+  else if (gain && ctx.state === 'running') { status.textContent = 'Volume control is on.'; status.className = 'status ok'; }
+  else { status.textContent = 'Tap Play to turn on the volume control.'; status.className = 'status'; }
+}
+
+// Must run inside a tap: iPhone only starts Web Audio from a user gesture
+function getCtx() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+  }
+  if (ctx.state !== 'running') ctx.resume().then(setStatus).catch(() => {});
+  return ctx;
+}
+
+// A short, soft "tick": a filtered noise burst plus a quick pitched blip
+let sounds = true;
+try { sounds = localStorage.getItem('vvp-sounds') !== 'off'; } catch (e) {}
+let noiseBuf = null;
+function tick(strong) {
+  if (!sounds) return;
+  try {
+    const c = getCtx(), t = c.currentTime;
+    if (!noiseBuf) {
+      noiseBuf = c.createBuffer(1, Math.floor(c.sampleRate * 0.03), c.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+    }
+    const n = c.createBufferSource(); n.buffer = noiseBuf;
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = strong ? 2400 : 3200; bp.Q.value = 1.2;
+    const ng = c.createGain(); ng.gain.value = 0.35;
+    n.connect(bp).connect(ng).connect(c.destination); n.start(t);
+    const o = c.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(strong ? 900 : 1500, t);
+    o.frequency.exponentialRampToValueAtTime(strong ? 500 : 900, t + 0.04);
+    const og = c.createGain();
+    og.gain.setValueAtTime(0.0001, t);
+    og.gain.exponentialRampToValueAtTime(strong ? 0.22 : 0.12, t + 0.004);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    o.connect(og).connect(c.destination); o.start(t); o.stop(t + 0.07);
+  } catch (e) {}
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button, label.file');
+  if (b && !b.disabled) tick(b.id === 'play');
+}, true);
+let lastTickVal = null;
+function sliderTick(el, every) {
+  const step = Math.round(el.value / every);
+  if (step !== lastTickVal) { lastTickVal = step; tick(false); }
+}
+function renderSound() {
+  $('sound').textContent = sounds ? 'Sounds on' : 'Sounds off';
+  $('sound').setAttribute('aria-pressed', String(sounds));
+}
+
+function ensureAudio() {
+  try {
+    if (!gain) {
+      // keep playing with the silent switch on, like a video app
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      getCtx();
+      const src = ctx.createMediaElementSource(v);
+      gain = ctx.createGain();
+      gain.gain.value = level * fade;
+      src.connect(gain).connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume().then(setStatus).catch(() => {});
+  } catch (e) {
+    status.textContent = "This browser didn't allow the volume control; only Mute will work.";
+  }
+  setStatus();
+}
+
+function setGain() {
+  if (!gain) return;
+  try { gain.gain.setTargetAtTime(level * fade, ctx.currentTime, 0.05); } catch (e) { gain.gain.value = level * fade; }
+}
+
+function applyLevel() {
+  const p = Math.round(level * 100);
+  volEl.value = p;
+  pctEl.textContent = p + '%';
+  pctEl.classList.toggle('boost', p > 100);
+  document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', +b.dataset.p === p));
+  setGain();
+  v.muted = level === 0; // muting always works on iPhone
+  try { localStorage.setItem('vvp-volume', String(level)); } catch (e) {}
+}
+
+function setLevel(x) { level = Math.max(0, Math.min(2, x)); ensureAudio(); applyLevel(); }
+
+// ---------- storage ----------
+// Cloud: video file in assets, details in db (only the owner can read or change them).
+// Device: video file and details in IndexedDB, for files over the 32 MB cloud limit.
+let db = null, assets = null, idb = null;
+
+function idbOpen() {
+  return new Promise((res) => {
+    try {
+      const r = indexedDB.open('vvp', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('videos', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function idbDo(mode, fn) {
+  return new Promise((res, rej) => {
+    if (!idb) return rej(new Error('no storage'));
+    const tx = idb.transaction('videos', mode), st = tx.objectStore('videos');
+    const r = fn(st);
+    tx.oncomplete = () => res(r && r.result);
+    tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+
+// ---------- playlist ----------
+// item: {id, name, size, order, where: 'cloud'|'device'|'session'|'saving', url, assetId, confirm}
+let list = [], cur = -1, shuffle = false, repeat = 'off';
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const BADGE = { cloud: ['Saved', 'ok'], device: ['Saved on this phone', 'ok'], saving: ['Saving…', ''], session: ['Not saved', 'warn'], folder: ['From folder', ''] };
+
+function renderList() {
+  $('list').innerHTML = list.map((it, i) => {
+    const [bt, bc] = BADGE[it.where];
+    const del = it.confirm
+      ? `<button class="del" data-a="rm" data-i="${i}">Delete for good?</button>`
+      : `<button class="s" data-a="rm" data-i="${i}" aria-label="Delete">✕</button>`;
+    return `<li class="${i === cur ? 'cur' : ''}">
+      <span class="n">${i + 1}</span>
+      <button class="t" data-a="go" data-i="${i}">${esc(it.name)}</button>
+      <span class="badge ${bc}">${bt}</span>
+      <button class="s" data-a="up" data-i="${i}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>▲</button>
+      <button class="s" data-a="down" data-i="${i}" aria-label="Move down" ${i === list.length - 1 ? 'disabled' : ''}>▼</button>
+      ${del}
+    </li>`;
+  }).join('');
+  $('empty').style.display = list.length ? 'none' : 'block';
+  $('lcount').textContent = list.length ? `Playlist · ${list.length}` : 'Playlist';
+  $('shuffle').classList.toggle('on', shuffle);
+  $('repeat').classList.toggle('on', repeat !== 'off');
+  $('repeat').textContent = `Repeat: ${repeat}`;
+  $('rmfolder').hidden = !list.some((it) => it.where === 'folder');
+  if (cur >= 0) $('name').textContent = `${cur + 1} of ${list.length} · ${list[cur].name}`;
+}
+
+async function urlFor(it) {
+  if (it.url) return it.url;
+  if (it.where === 'cloud') return (it.url = '/_blob/' + it.assetId);
+  if (it.where === 'device') {
+    const rec = await idbDo('readonly', (st) => st.get(it.id));
+    return (it.url = URL.createObjectURL(rec.blob));
+  }
+  return '';
+}
+
+// ---------- captions ----------
+let ccOn = true;
+try { ccOn = localStorage.getItem('vvp-cc') !== 'off'; } catch (e) {}
+let trackUrl = null;
+function toVtt(text) {
+  text = text.replace(/^\uFEFF/, '').replace(/\r/g, '');
+  if (/^WEBVTT/.test(text)) return text;
+  return 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2').replace(/(^|\n)\d+\n(?=\d{2}:\d{2})/g, '$1');
+}
+function setTrack(it) {
+  v.querySelectorAll('track').forEach((t) => t.remove());
+  if (trackUrl) { URL.revokeObjectURL(trackUrl); trackUrl = null; }
+  renderCC(it);
+  if (!it || !it.captions) return;
+  trackUrl = URL.createObjectURL(new Blob([it.captions], { type: 'text/vtt' }));
+  const tr = document.createElement('track');
+  tr.kind = 'subtitles'; tr.label = 'Captions'; tr.srclang = 'en'; tr.src = trackUrl; tr.default = true;
+  v.appendChild(tr);
+  const apply = () => { if (v.textTracks[0]) v.textTracks[0].mode = ccOn ? 'showing' : 'hidden'; };
+  tr.addEventListener('load', apply); apply();
+}
+function renderCC(it) {
+  const has = it && it.captions;
+  $('cc').disabled = !has;
+  $('cc').textContent = !has ? 'No captions' : ccOn ? 'CC on' : 'CC off';
+  $('cc').classList.toggle('on', !!(has && ccOn));
+  $('cc').setAttribute('aria-pressed', String(!!(has && ccOn)));
+}
+async function loadCaptionFile(it) {
+  if (!it.capFile || it.captions) return;
+  try { it.captions = toVtt(await it.capFile.text()); } catch (e) {}
+}
+async function saveCaptions(it) {
+  if (it.where !== 'device') return;
+  try {
+    const rec = await idbDo('readonly', (st) => st.get(it.id));
+    if (rec) { rec.captions = it.captions; await idbDo('readwrite', (st) => st.put(rec)); }
+  } catch (e) {}
+}
+
+async function select(i, autoplay) {
+  if (i < 0 || i >= list.length) return;
+  cur = i;
+  const it = list[i];
+  // play() is started in the same tap when the URL is ready, so iPhone allows it
+  const u = it.url || await urlFor(it).catch(() => '');
+  if (!u) { $('name').textContent = `Couldn't open ${it.name}.`; return; }
+  v.src = u;
+  await loadCaptionFile(it);
+  setTrack(it);
+  stage.classList.add('loaded');
+  $('playic').innerHTML = '<path d="M8 5v14l11-7z"/>';
+  $('seek').value = 0; $('cur').textContent = '0:00';
+  v.playbackRate = SPEEDS[speedI];
+  renderList();
+  setStatus();
+  if (autoplay) v.play().catch(() => {});
+}
+
+async function persist(it, file) {
+  if (assets && db && file.size <= CLOUD_MAX) {
+    try {
+      const a = await assets.upload(file);
+      it.assetId = a.id;
+      await db.doc('videos/' + it.id).set({ name: it.name, size: file.size, order: it.order, assetId: a.id, type: file.type || '' });
+      it.where = 'cloud';
+      renderList(); return;
+    } catch (e) { /* fall through to this phone */ }
+  }
+  if (idb) {
+    try {
+      await idbDo('readwrite', (st) => st.put({ id: it.id, name: it.name, size: file.size, order: it.order, blob: file, captions: it.captions || '' }));
+      it.where = 'device';
+      renderList(); return;
+    } catch (e) {}
+  }
+  it.where = 'session';
+  renderList();
+  $('store').textContent = `${it.name} (${mb(file.size)}) couldn't be saved; it plays until you close this page.`;
+}
+
+const MEDIA = /\.(mp4|m4v|mov|webm|mkv|avi|3gp|mp3|m4a|aac|wav|flac|ogg|opus)$/i;
+const base = (n) => n.replace(/\.[^.\/]+$/, '').toLowerCase();
+function addFolder(files) {
+  const caps = new Map();
+  Array.from(files).filter((f) => /\.(srt|vtt)$/i.test(f.name)).forEach((f) => caps.set(base(f.webkitRelativePath || f.name), f));
+  const vids = Array.from(files)
+    .filter((f) => /^(video|audio)\//.test(f.type) || MEDIA.test(f.name))
+    .sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true, sensitivity: 'base' }));
+  if (!vids.length) { $('store').textContent = 'No videos found in that folder.'; return; }
+  $('store').textContent = `Added ${vids.length} video${vids.length > 1 ? 's' : ''} from the folder.`;
+  addFiles(vids, false, caps);
+}
+
+function addFiles(files, save = true, caps = null) {
+  const start = list.length;
+  let order = list.reduce((m, it) => Math.max(m, it.order), 0);
+  const added = [];
+  for (const f of files) {
+    const it = { id: uid(), name: f.name, size: f.size, order: ++order, where: save ? 'saving' : 'folder', url: URL.createObjectURL(f) };
+    if (caps) it.capFile = caps.get(base(f.webkitRelativePath || f.name)) || null;
+    list.push(it); added.push([it, f]);
+  }
+  if (cur === -1 && list.length > start) select(start, false); else renderList();
+  // save one at a time so a big batch doesn't stall the phone
+  if (save) (async () => { for (const [it, f] of added) await persist(it, f); })();
+}
+
+async function saveOrder(it) {
+  try {
+    if (it.where === 'cloud') await db.doc('videos/' + it.id).update({ order: it.order });
+    else if (it.where === 'device') {
+      const rec = await idbDo('readonly', (st) => st.get(it.id));
+      if (rec) { rec.order = it.order; await idbDo('readwrite', (st) => st.put(rec)); }
+    }
+  } catch (e) {}
+}
+
+async function remove(i) {
+  const it = list[i];
+  const wasCur = i === cur;
+  try {
+    if (it.where === 'cloud') { await assets.delete(it.assetId); await db.doc('videos/' + it.id).delete(); }
+    else if (it.where === 'device') await idbDo('readwrite', (st) => st.delete(it.id));
+  } catch (e) { $('store').textContent = `Couldn't delete ${it.name}. Try again.`; it.confirm = false; renderList(); return; }
+  if (it.url && it.url.startsWith('blob:')) URL.revokeObjectURL(it.url);
+  list.splice(i, 1);
+  if (!list.length) {
+    cur = -1; v.pause(); v.removeAttribute('src'); v.load();
+    stage.classList.remove('loaded'); $('name').textContent = '';
+    $('dur').textContent = '0:00'; $('cur').textContent = '0:00'; $('seek').value = 0;
+    renderList(); setStatus(); return;
+  }
+  if (wasCur) select(Math.min(i, list.length - 1), !v.paused);
+  else { if (i < cur) cur--; renderList(); }
+}
+
+function nextIndex(dir) {
+  if (!list.length) return -1;
+  if (shuffle && list.length > 1) {
+    let r; do { r = Math.floor(Math.random() * list.length); } while (r === cur);
+    return r;
+  }
+  const n = cur + dir;
+  if (n >= list.length) return repeat === 'all' ? 0 : -1;
+  if (n < 0) return repeat === 'all' ? list.length - 1 : 0;
+  return n;
+}
+
+// ---------- sleep timer ----------
+let sleepEnd = 0, sleepMode = 'Off', sleepTick = null;
+function renderSleep() {
+  document.querySelectorAll('#sopts button').forEach((b) => b.classList.toggle('on', b.dataset.m === String(sleepMode)));
+  if (sleepMode === 'end') $('left').textContent = 'End of video';
+  else if (!sleepEnd) $('left').textContent = 'Off';
+  else $('left').textContent = fmt(Math.max(0, (sleepEnd - Date.now()) / 1000));
+}
+function stopSleep(msg) {
+  sleepEnd = 0; sleepMode = 'Off'; fade = 1; setGain();
+  clearInterval(sleepTick); sleepTick = null;
+  renderSleep();
+  if (msg) $('smsg').textContent = msg;
+}
+function sleepNow() {
+  v.pause();
+  stopSleep('Sleep timer ended: playback stopped. Your screen will turn off on its own.');
+}
+function checkSleep() {
+  if (!sleepEnd) return;
+  const left = (sleepEnd - Date.now()) / 1000;
+  fade = Math.max(0, Math.min(1, left / 30)); // fade out over the last 30 seconds
+  setGain();
+  if (left <= 0) sleepNow(); else renderSleep();
+}
+$('sopts').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const m = b.dataset.m;
+  if (m === '0') { stopSleep('Sleep timer is off.'); return; }
+  stopSleep();
+  sleepMode = m;
+  if (m !== 'end') {
+    sleepEnd = Date.now() + m * 60000;
+    sleepTick = setInterval(checkSleep, 1000);
+  }
+  $('smsg').textContent = m === 'end'
+    ? 'Playback stops when this video ends.'
+    : 'The sound fades out over the last 30 seconds, then playback stops.';
+  renderSleep();
+});
+document.addEventListener('visibilitychange', checkSleep);
+
+// ---------- controls ----------
+function togglePlay() {
+  if (cur < 0) { if (list.length) { ensureAudio(); select(0, true); } else $('f').click(); return; }
+  ensureAudio();
+  if (v.paused) v.play().catch(() => {}); else v.pause();
+}
+
+$('f').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+$('f2').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
+$('fd').addEventListener('change', (e) => { addFolder(e.target.files); e.target.value = ''; });
+$('fd2').addEventListener('change', (e) => { addFolder(e.target.files); e.target.value = ''; });
+$('rmfolder').addEventListener('click', () => {
+  const playing = cur >= 0 ? list[cur] : null;
+  list.filter((it) => it.where === 'folder').forEach((it) => URL.revokeObjectURL(it.url));
+  list = list.filter((it) => it.where !== 'folder');
+  if (playing && playing.where === 'folder') {
+    v.pause(); v.removeAttribute('src'); v.load(); cur = -1;
+    stage.classList.remove('loaded'); $('name').textContent = '';
+    if (list.length) select(0, false);
+  } else cur = playing ? list.indexOf(playing) : -1;
+  renderList(); setStatus();
+});
+$('play').addEventListener('click', togglePlay);
+v.addEventListener('click', togglePlay);
+$('prev').addEventListener('click', () => {
+  ensureAudio();
+  if (v.currentTime > 3) { v.currentTime = 0; return; }
+  const i = nextIndex(-1); if (i >= 0) select(i, true);
+});
+$('next').addEventListener('click', () => { ensureAudio(); const i = nextIndex(1); if (i >= 0) select(i, true); });
+v.addEventListener('ended', () => {
+  if (sleepMode === 'end') { sleepNow(); return; }
+  if (repeat === 'one') { v.currentTime = 0; v.play().catch(() => {}); return; }
+  const i = nextIndex(1); if (i >= 0) select(i, true);
+});
+const ICON_PLAY = '<path d="M8 5v14l11-7z"/>', ICON_PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+v.addEventListener('play', () => { $('playic').innerHTML = ICON_PAUSE; $('play').setAttribute('aria-label', 'Pause'); });
+v.addEventListener('pause', () => { $('playic').innerHTML = ICON_PLAY; $('play').setAttribute('aria-label', 'Play'); });
+v.addEventListener('loadedmetadata', () => { $('dur').textContent = fmt(v.duration); });
+v.addEventListener('timeupdate', () => {
+  $('cur').textContent = fmt(v.currentTime);
+  if (v.duration) $('seek').value = Math.round(v.currentTime / v.duration * 1000);
+  checkSleep();
+});
+$('seek').addEventListener('input', (e) => { if (v.duration) v.currentTime = e.target.value / 1000 * v.duration; });
+$('back').addEventListener('click', () => { v.currentTime = Math.max(0, v.currentTime - 10); });
+$('fwd').addEventListener('click', () => { v.currentTime = Math.min(v.duration || 0, v.currentTime + 10); });
+$('speed').addEventListener('click', (e) => {
+  speedI = (speedI + 1) % SPEEDS.length;
+  v.playbackRate = SPEEDS[speedI];
+  e.target.textContent = `Speed ${SPEEDS[speedI]}×`;
+});
+$('full').addEventListener('click', () => {
+  try {
+    if (v.requestFullscreen) v.requestFullscreen().catch(() => v.webkitEnterFullscreen && v.webkitEnterFullscreen());
+    else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+  } catch (e) {}
+});
+volEl.addEventListener('input', () => { sliderTick(volEl, 10); setLevel(volEl.value / 100); });
+$('sound').addEventListener('click', () => {
+  sounds = !sounds;
+  try { localStorage.setItem('vvp-sounds', sounds ? 'on' : 'off'); } catch (e) {}
+  renderSound();
+  if (sounds) tick(true);
+});
+$('cc').addEventListener('click', () => {
+  ccOn = !ccOn;
+  try { localStorage.setItem('vvp-cc', ccOn ? 'on' : 'off'); } catch (e) {}
+  if (v.textTracks[0]) v.textTracks[0].mode = ccOn ? 'showing' : 'hidden';
+  renderCC(list[cur]);
+});
+$('cap').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (cur < 0) { $('name').textContent = 'Play a video first, then add its captions.'; return; }
+  const it = list[cur];
+  try { it.captions = toVtt(await f.text()); } catch (err) { $('name').textContent = "Couldn't read that caption file."; return; }
+  ccOn = true;
+  setTrack(it);
+  saveCaptions(it);
+});
+$('presets').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setLevel(b.dataset.p / 100); });
+$('shuffle').addEventListener('click', () => { shuffle = !shuffle; renderList(); });
+$('repeat').addEventListener('click', () => { repeat = { off: 'all', all: 'one', one: 'off' }[repeat]; renderList(); });
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.i, a = b.dataset.a;
+  list.forEach((it, k) => { if (k !== i) it.confirm = false; });
+  if (a === 'go') { ensureAudio(); select(i, true); }
+  else if (a === 'up' || a === 'down') {
+    const j = a === 'up' ? i - 1 : i + 1;
+    [list[i].order, list[j].order] = [list[j].order, list[i].order];
+    [list[i], list[j]] = [list[j], list[i]];
+    if (cur === i) cur = j; else if (cur === j) cur = i;
+    renderList();
+    saveOrder(list[i]); saveOrder(list[j]);
+  } else if (a === 'rm') {
+    const it = list[i];
+    if (it.where === 'saving') return;
+    if (it.where === 'session' || it.where === 'folder' || it.confirm) remove(i);
+    else { it.confirm = true; renderList(); }
+  }
+});
+
+// ---------- load saved videos ----------
+async function loadSaved() {
+  idb = await idbOpen();
+  const found = [];
+  if (idb) {
+    try {
+      const recs = await idbDo('readonly', (st) => st.getAll());
+      (recs || []).forEach((r) => found.push({ id: r.id, name: r.name, size: r.size, order: r.order, where: 'device', captions: r.captions || '' }));
+    } catch (e) {}
+  }
+  // keep anything added while loading
+  const ids = new Set(list.map((it) => it.id));
+  list = list.concat(found.filter((f) => !ids.has(f.id))).sort((a, b) => a.order - b.order);
+  if (cur >= 0) cur = list.findIndex((it) => it.url === v.src || it.url === v.getAttribute('src'));
+  $('empty').textContent = "No videos yet. Add one or several; they're saved so you can delete them from your phone.";
+  $('store').textContent = idb ? '' : "Saving isn't available here: videos play until you close this page.";
+  renderList();
+}
+
+applyLevel();
+renderSound();
+renderCC(null);
+renderSleep();
+renderList();
+setStatus();
+loadSaved();
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}
+</script>
+</body>
+</html>
